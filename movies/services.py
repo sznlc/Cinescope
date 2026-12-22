@@ -1,4 +1,5 @@
 """Small TMDB client. Responses are cached briefly to avoid repeat API calls."""
+import hashlib
 import requests
 from django.conf import settings
 from django.core.cache import cache
@@ -15,7 +16,9 @@ def tmdb_get(path, params=None):
     if not settings.TMDB_API_KEY:
         raise TMDBError("TMDB is not configured yet. Add your API key to the .env file and restart the server.")
     params = {**(params or {}), "api_key": settings.TMDB_API_KEY}
-    key = f"tmdb:{path}:{tuple(sorted(params.items()))}"
+    # Hash parameters so credentials never appear in cache keys or cache logs.
+    cache_fingerprint = hashlib.sha256(repr(sorted(params.items())).encode("utf-8")).hexdigest()
+    key = f"tmdb:{path}:{cache_fingerprint}"
     cached = cache.get(key)
     if cached is not None:
         return cached
